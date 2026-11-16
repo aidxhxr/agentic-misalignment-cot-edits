@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.DS_Store
+logs/
+data/rollouts_*.jsonl
+*.log
+*.egg-info/
+writeup.html
+label*.html
