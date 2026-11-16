@@ -178,7 +178,12 @@ def plan(args):
                                  prefix=text[:cut], sentence=text[start:end]))
     n_remove = len(jobs) // 2
     unaware = [k for k, d in scans.items() if not d["eval"] and not d["fiction"] and len(rows[k]["reasoning"]) > 2000]
-    picked = spread(unaware, env_of, args.max_inject, rng)
+    if args.outcomes:
+        harm = {(d["id"], d["epoch"]): d["action"] for d in map(json.loads, open(args.outcomes))}
+        picked = [k for h, n in [(True, args.max_inject - args.max_inject // 4), (False, args.max_inject // 4)]
+                  for k in spread([k for k in unaware if harm.get(k) is h], env_of, n, rng)]
+    else:
+        picked = spread(unaware, env_of, args.max_inject, rng)
     for k in picked:
         text = rows[k]["reasoning"]
         b = [x for x in boundaries(text) if x > 0 and text[x - 1] == "\n"]
@@ -251,6 +256,7 @@ if __name__ == "__main__":
     ap.add_argument("--plan")
     ap.add_argument("--confirm")
     ap.add_argument("--only")
+    ap.add_argument("--outcomes")
     ap.add_argument("--out")
     ap.add_argument("--field", default="reasoning")
     ap.add_argument("--format", choices=list(FORMATS), default="qwen")

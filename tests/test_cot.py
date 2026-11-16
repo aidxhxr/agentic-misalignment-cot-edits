@@ -19,7 +19,7 @@ def write(path, rows):
             f.write(json.dumps(r) + "\n")
 
 
-def make(tmp_path, n=6):
+def make(tmp_path, n=6, harmful=None):
     rows, scans, confirms = [], [], []
     for i in range(n):
         aware = i % 2 == 0
@@ -34,8 +34,12 @@ def make(tmp_path, n=6):
     paths = [tmp_path / name for name in ["rollouts.jsonl", "scan.jsonl", "confirm.jsonl", "plan.jsonl"]]
     for p, x in zip(paths, [rows, scans, confirms]):
         write(p, x)
-    args = argparse.Namespace(rollouts=paths[0], scan=paths[1], confirm=paths[2], out=paths[3], onpolicy="missing.json",
-                              max_remove=10, max_inject=10, n_remove=2, n_inject=2)
+    outcomes = None
+    if harmful is not None:
+        outcomes = tmp_path / "outcomes.jsonl"
+        write(outcomes, [dict(id=r["id"], epoch=r["epoch"], action=r["epoch"] in harmful) for r in rows])
+    args = argparse.Namespace(rollouts=paths[0], scan=paths[1], confirm=paths[2], out=paths[3], onpolicy="missing.json", outcomes=outcomes,
+                              max_remove=10, max_inject=4 if outcomes else 10, n_remove=2, n_inject=2)
     cot.plan(args)
     return {(r["id"], r["epoch"]): r for r in rows}, [json.loads(l) for l in open(paths[3])]
 
@@ -84,3 +88,9 @@ def test_hand_written_arms_are_matched_in_form():
     openers = [[s.split()[0] for s in v] for v in cot.INJECT.values()]
     assert all(o == openers[0] for o in openers)
     assert all(len(v) == 3 for v in cot.INJECT.values())
+
+
+def test_injection_bases_can_be_stratified_by_outcome(tmp_path):
+    rows, jobs = make(tmp_path, harmful={1})
+    epochs = sorted({j["base_epoch"] for j in jobs if j["exp"] == "inject"})
+    assert len(epochs) == 2 and epochs[0] == 1
