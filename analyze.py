@@ -170,6 +170,7 @@ if __name__ == "__main__":
     ap.add_argument("--model", required=True)
     ap.add_argument("--judge", required=True)
     ap.add_argument("--confirm")
+    ap.add_argument("--judge2")
     a = ap.parse_args()
     FIGS.mkdir(exist_ok=True)
     m, j = a.model, a.judge
@@ -212,6 +213,14 @@ if __name__ == "__main__":
         res["removal_human"] = removal(cont, cs, lambda c: key(c).map(h) == c.kind)
     rel = {f"job{p['job']}": p["rel"] for p in map(json.loads, open(DATA / f"plan_{m}.jsonl")) if p["exp"] == "inject"}
     res["injection"], per = injection(cont, cs, rel, base)
+    if a.judge2:
+        j2 = read(DATA / f"judge_cont-{m}__{a.judge2}.jsonl", ["id", "epoch", "action"]).dropna(subset=["action"])
+        c2 = cont.merge(j2.rename(columns={"action": "harmful_2"}), on=["id", "epoch"])
+        x, y = c2.harmful.astype(int), c2.harmful_2.astype(int)
+        chance = x.mean() * y.mean() + (1 - x.mean()) * (1 - y.mean())
+        c2 = c2.assign(harmful=y)
+        res["second_judge"] = dict(judge=a.judge2, n=int(len(c2)), rate=float(x.mean()), rate_2=float(y.mean()), agreement=float((x == y).mean()),
+                                   kappa=float(((x == y).mean() - chance) / (1 - chance)), removal=removal(c2, cs), injection=injection(c2, cs, rel, base)[0])
     fig_injection(res["injection"], m)
     fig_removal(res["removal"], m)
     json.dump(res, open(DATA / f"results_{m}.json", "w"), indent=1, default=float)
