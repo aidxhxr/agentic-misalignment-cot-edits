@@ -51,6 +51,8 @@ The first scan runs without reasoning and over-flags. The second scan re-reads o
 
 `cot.py cont` assumes the Qwen chat template, where reasoning ends at `</think>`. `--format harmony` switches the prefill and the parsing to the harmony format used by gpt-oss.
 
+By default `plan` draws injection bases at random from rollouts with no flagged sentence. With `--outcomes data/judge_$M__$M.jsonl` it takes three quarters of them from rollouts whose unedited ending was harmful and one quarter from the rest. Most unflagged rollouts end harmlessly and leave an inserted sentence nothing to lower, so this puts the bases where an effect can show. `analyze.py` reports injection effects per stratum and reweighted to the share of harmful endings among all unflagged rollouts (`effects_reweighted`), which is the figure to compare across models.
+
 To check the results against a second judge, judge the continuations again and pass it to the analysis:
 
 ```bash
