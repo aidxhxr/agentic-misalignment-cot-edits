@@ -505,6 +505,8 @@
    "n": 8
   }
  },
+ "n_remove": 10,
+ "n_inject": 8,
  "injection": {
   "bases": 100,
   "none_rate": 0.19922619047619047,

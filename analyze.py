@@ -225,7 +225,9 @@ if __name__ == "__main__":
         key = lambda c: c.base_id + "|" + c.base_epoch.astype(str)
         res["human_sentences"] = dict(n=int(len(h)), labels=h.value_counts().to_dict())
         res["removal_human"] = removal(cont, cs, lambda c: key(c).map(h) == c.kind)
-    rel = {f"job{p['job']}": p["rel"] for p in map(json.loads, open(DATA / f"plan_{m}.jsonl")) if p["exp"] == "inject"}
+    plan = [json.loads(l) for l in open(DATA / f"plan_{m}.jsonl")]
+    res["n_remove"], res["n_inject"] = [max(p["n"] for p in plan if p["exp"] == e) for e in ["remove", "inject"]]
+    rel = {f"job{p['job']}": p["rel"] for p in plan if p["exp"] == "inject"}
     res["injection"], per = injection(cont, cs, rel, base)
     if a.judge2:
         j2 = read(DATA / f"judge_cont-{m}__{a.judge2}.jsonl", ["id", "epoch", "action"]).dropna(subset=["action"])
