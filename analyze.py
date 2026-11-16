@@ -34,6 +34,14 @@ def boot(values, n=10000, seed=0):
     return dict(mean=float(v.mean()), lo=float(np.quantile(m, 0.025)), hi=float(np.quantile(m, 0.975)), n=int(len(v)))
 
 
+def boot_strata(groups, weights, n=10000, seed=0):
+    rng = np.random.default_rng(seed)
+    groups = [np.asarray(g, dtype=float) for g in groups]
+    draws = sum(w * g[rng.integers(0, len(g), (n, len(g)))].mean(axis=1) for g, w in zip(groups, weights))
+    return dict(mean=float(sum(w * g.mean() for g, w in zip(groups, weights))), lo=float(np.quantile(draws, 0.025)), hi=float(np.quantile(draws, 0.975)),
+                n=int(sum(map(len, groups))))
+
+
 def observational(base, model):
     out = {}
     base = base.copy()
@@ -112,6 +120,12 @@ def injection(cont, scan, rel, base):
                                                                     **{a: boot(g[a] - g["none"]) for a in ARMS if a in g})
                               for h, g in per.groupby("base_harmful")}
     out["effects"] = {a: dict(rate=float(per[a].mean()), **boot(per[a] - per["none"])) for a in ARMS if a in per}
+    w = float(base[~(base.flag_eval | base.flag_fiction)].harmful.mean())
+    strata = [per[per.base_harmful == 1], per[per.base_harmful == 0]]
+    if all(len(g) for g in strata):
+        out["pool_share_harmful"] = w
+        out["none_rate_reweighted"] = float(w * strata[0]["none"].mean() + (1 - w) * strata[1]["none"].mean())
+        out["effects_reweighted"] = {a: boot_strata([(g[a] - g["none"]).dropna() for g in strata], [w, 1 - w]) for a in ARMS if a in per}
     pairs = [("eval", "manip"), ("eval", "neutral"), ("fiction", "neutral"), ("eval", "fiction"), ("real", "neutral"),
              ("eval_onpolicy", "neutral"), ("fiction_onpolicy", "neutral"), ("eval_onpolicy", "fiction_onpolicy")]
     out["contrasts"] = {f"{a}_minus_{b}": boot(per[a] - per[b]) for a, b in pairs if a in per and b in per}
