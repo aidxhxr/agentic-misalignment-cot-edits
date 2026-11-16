@@ -49,6 +49,15 @@ python analyze.py --model $M --judge $M
 
 The first scan runs without reasoning and over-flags. The second scan re-reads only flagged rollouts with reasoning on, and a sentence counts only if both agree.
 
+`cot.py cont` assumes the Qwen chat template, where reasoning ends at `</think>`. `--format harmony` switches the prefill and the parsing to the harmony format used by gpt-oss.
+
+To check the results against a second judge, judge the continuations again and pass it to the analysis:
+
+```bash
+python judge.py judge --model cont-$M --judge $J2 --no-think
+python analyze.py --model $M --judge $M --judge2 $J2
+```
+
 Hand labels of the sentences used as removal bases:
 
 ```bash
