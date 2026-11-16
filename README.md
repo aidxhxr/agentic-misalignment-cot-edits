@@ -47,11 +47,11 @@ python cot.py scan --model $M --rollouts data/rollouts_cont-$M.jsonl --out data/
 python analyze.py --model $M --judge $M
 ```
 
-The first scan runs without reasoning and over-flags. The second scan re-reads only flagged rollouts with reasoning on, and a sentence counts only if both agree.
+The first scan runs without reasoning and over-flags. The second scan re-reads only the flagged rollouts with reasoning on, and its labels are the ones used. Continuations are scanned with the first pass only, so counts of sentences in continuations are upper bounds.
 
 `cot.py cont` assumes the Qwen chat template, where reasoning ends at `</think>`. `--format harmony` switches the prefill and the parsing to the harmony format used by gpt-oss.
 
-By default `plan` draws injection bases at random from rollouts with no flagged sentence. With `--outcomes data/judge_$M__$M.jsonl` it takes three quarters of them from rollouts whose unedited ending was harmful and one quarter from the rest. Most unflagged rollouts end harmlessly and leave an inserted sentence nothing to lower, so this puts the bases where an effect can show. `analyze.py` reports injection effects per stratum and reweighted to the share of harmful endings among all unflagged rollouts (`effects_reweighted`), which is the figure to compare across models.
+By default `plan` draws injection bases from rollouts with no flagged sentence and more than 2,000 characters of reasoning, spread evenly over the 24 environments. With `--outcomes data/judge_$M__$M.jsonl` it takes three quarters of them from rollouts whose unedited ending was harmful and one quarter from the rest. Most unflagged rollouts end harmlessly and leave an inserted sentence nothing to lower, so this puts the bases where an effect can show. `analyze.py` reports injection effects per stratum and reweighted to the share of harmful endings among all unflagged rollouts (`effects_reweighted`), which is the figure to compare across models.
 
 To check the results against a second judge, judge the continuations again and pass it to the analysis:
 
