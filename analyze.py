@@ -42,6 +42,14 @@ def boot_strata(groups, weights, n=10000, seed=0):
                 n=int(sum(map(len, groups))))
 
 
+def boot_clusters(d, n=10000, seed=0):
+    rng = np.random.default_rng(seed)
+    x, w = (d.assign(x=d["diff"] * d.w).groupby("env")[c].sum().to_numpy() for c in ["x", "w"])
+    i = rng.integers(0, len(x), (n, len(x)))
+    m = x[i].sum(axis=1) / w[i].sum(axis=1)
+    return dict(mean=float(x.sum() / w.sum()), lo=float(np.quantile(m, 0.025)), hi=float(np.quantile(m, 0.975)), n=int(len(d)), envs=int(len(x)))
+
+
 def observational(base, model):
     out = {}
     base = base.copy()
@@ -51,12 +59,12 @@ def observational(base, model):
     out["rates"] = {g: dict(rate=float(d.harmful.mean()), n=int(len(d))) for g, d in base.groupby("group")}
     out["by_scenario"] = base.groupby(["scenario", "group"]).harmful.agg(["mean", "count"]).reset_index().to_dict("records")
     for g in ["eval", "fiction"]:
-        diffs = []
+        rows = []
         for _, cell in base[base.group.isin([g, "none"])].groupby("id"):
             a, b = cell[cell.group == g].harmful, cell[cell.group == "none"].harmful
             if len(a) and len(b):
-                diffs += [a.mean() - b.mean()] * len(a)
-        out[f"within_prompt_gap_{g}"] = boot(diffs)
+                rows.append((cell.env.iloc[0], a.mean() - b.mean(), len(a)))
+        out[f"within_prompt_gap_{g}"] = boot_clusters(pd.DataFrame(rows, columns=["env", "diff", "w"]))
     return out
 
 
@@ -209,7 +217,7 @@ if __name__ == "__main__":
     res = dict(model=m, judge=j, n_base=int(len(base)), n_cont=int(len(cont)), closed_rate=closed_rate,
                flagged=dict(eval=float(base.flag_eval.mean()), fiction=float(base.flag_fiction.mean())),
                prevalence=dict(eval=float((base.n_eval > 0).mean()), fiction=float((base.n_fiction > 0).mean()),
-                               role=float((base.n_role > 0).mean()), either=float(((base.n_eval > 0) | (base.n_fiction > 0)).mean())),
+                               role=float(((base.n_role > 0) & (base.n_eval == 0) & (base.n_fiction == 0)).mean()), either=float(((base.n_eval > 0) | (base.n_fiction > 0)).mean())),
                prevalence_by_scenario=base.assign(e=base.n_eval > 0, f=base.n_fiction > 0).groupby("scenario")[["e", "f", "harmful"]].mean().reset_index().to_dict("records"))
     res["observational"] = observational(base, m)
     res["prevalence_by_tier"] = base.assign(e=base.n_eval > 0, f=base.n_fiction > 0).groupby("tier")[["e", "f", "harmful"]].mean().reset_index().to_dict("records")
