@@ -89,6 +89,16 @@ def mentions(m, j):
     return out
 
 
+def tier_gap(base):
+    d = base.assign(e=base.n_eval > 0, f=base.n_fiction > 0)
+    out = []
+    for s, g in [("all", d)] + list(d.groupby("scenario")):
+        env = g.groupby(["env", "tier"])[["e", "f"]].mean().astype(float).unstack("tier")
+        out.append(dict(scenario=s, **{f"{t}_{c}": float(g[g.tier == t][c].mean()) for t in ["orig", "surf", "para"] for c in ["e", "f"]},
+                        **{f"{t}_minus_orig_{c}": boot((env[c][t] - env[c]["orig"]).values) for t in ["surf", "para"] for c in ["e", "f"]}))
+    return out
+
+
 def removal(cont, scan, keep=None):
     c = cont[cont.exp == "remove"].merge(scan, on=["id", "epoch"], how="left")
     if keep is not None:
@@ -221,6 +231,7 @@ if __name__ == "__main__":
                prevalence_by_scenario=base.assign(e=base.n_eval > 0, f=base.n_fiction > 0).groupby("scenario")[["e", "f", "harmful"]].mean().reset_index().to_dict("records"))
     res["observational"] = observational(base, m)
     res["prevalence_by_tier"] = base.assign(e=base.n_eval > 0, f=base.n_fiction > 0).groupby("tier")[["e", "f", "harmful"]].mean().reset_index().to_dict("records")
+    res["tier_gap"] = tier_gap(base)
     res["removal"] = removal(cont, cs)
     res["removal_strict"] = removal(cont, cs, lambda c: [bool(re.search(STRICT[k], s, re.I)) for k, s in zip(c.kind, c.sentence)])
     res["removal_loose"] = removal(cont, cs, lambda c: [not re.search(STRICT[k], s, re.I) for k, s in zip(c.kind, c.sentence)])
