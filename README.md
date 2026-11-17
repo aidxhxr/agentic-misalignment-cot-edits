@@ -70,7 +70,7 @@ Open the page, label, download the CSV, save it as `data/human_sentences.csv` an
 
 ## Data
 
-Raw rollouts and continuations are large and are not in the repository. Scans, plans, the continuation index, judge outputs and results are.
+Raw rollouts and continuations are large and are not in the repository. Scans, plans, the continuation index, judge outputs and results are. `data/results_MODEL.json` holds the results for Qwen3.6-35B-A3B (`qwen36-35b-a3b-fp8`) and for a smaller replication on Qwen3.6-27B (`qwen36-27b-fp8`), which used `--outcomes`, `--max-remove 40 --max-inject 80 --n-remove 6 --n-inject 6` and no on-policy sentences.
 
 ## License
 
